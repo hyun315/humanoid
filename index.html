@@ -1050,10 +1050,16 @@ function updWorld(){
   const rad = Math.PI/180;
   groundLock();
   const L = S.LJ, R = S.RJ;
-  legs.L.hip.rx   = -L.hip*rad;    legs.R.hip.rx   = -R.hip*rad;
-  legs.L.knee.rx  =  L.knee*rad;   legs.R.knee.rx  =  R.knee*rad;
-  legs.L.ankle.rx = -L.ankle*rad;  legs.R.ankle.rx = -R.ankle*rad;
-  arms.L.sho.rx   = -L.sho*rad;    arms.R.sho.rx   = -R.sho*rad;
+  /* 부호 규약 — 로봇 정면은 -Z.
+     고관절 + : 대퇴가 앞으로     무릎 + : 정강이가 뒤로 접힘(사람 무릎)
+     발목  + : 발끝이 위로        어깨 + : 팔이 앞으로
+     팔꿈치+ : 아래팔이 앞으로 굽힘
+     각 관절은 부모의 회전을 누적하므로, 무릎은 부호를 뒤집어 걸어야
+     대퇴 기준으로 뒤쪽으로 접힙니다. */
+  legs.L.hip.rx   =  L.hip*rad;    legs.R.hip.rx   =  R.hip*rad;
+  legs.L.knee.rx  = -L.knee*rad;   legs.R.knee.rx  = -R.knee*rad;
+  legs.L.ankle.rx =  L.ankle*rad;  legs.R.ankle.rx =  R.ankle*rad;
+  arms.L.sho.rx   =  L.sho*rad;    arms.R.sho.rx   =  R.sho*rad;
   arms.L.elb.rx   =  L.elb*rad;    arms.R.elb.rx   =  R.elb*rad;
   neck.ry = S.neck*rad;
 
@@ -1079,6 +1085,23 @@ function drawGrid(){
     seg([i,0,-L],[i,0,L]); seg([-L,0,i],[L,0,i]);
   }
   ctx.stroke();
+  /* 정면(-Z) 방향 화살표 */
+  ctx.strokeStyle = 'rgba(95,201,138,0.75)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  seg([0,0.05,-14],[0,0.05,-26]);
+  seg([0,0.05,-26],[-2.6,0.05,-21.5]);
+  seg([0,0.05,-26],[ 2.6,0.05,-21.5]);
+  ctx.stroke();
+  const ct = toCam([0,0.05,-30]);
+  if(ct[2] > 1){
+    const sp = proj(ct);
+    ctx.fillStyle = 'rgba(95,201,138,0.85)';
+    ctx.font = '10px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('정면 · 진행 방향', sp[0], sp[1]);
+  }
+
   function seg(a,b){
     const ca=toCam(a), cb=toCam(b);
     if(ca[2]<1 && cb[2]<1) return;
@@ -1386,16 +1409,18 @@ function setSides(L, R, neckVal){
   }
 }
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+/* 발바닥 수평 조건 : ankle = knee - hip  (순 피치각 0) */
 const POSES = {
   stand:{L:{hip:0,knee:0,ankle:0,sho:0,elb:0},
          R:{hip:0,knee:0,ankle:0,sho:0,elb:0}, n:0},
-  ready:{L:{hip:8,knee:16,ankle:8,sho:12,elb:30},
-         R:{hip:8,knee:16,ankle:8,sho:12,elb:30}, n:0},
-  squat:{L:{hip:35,knee:65,ankle:22,sho:60,elb:20},
-         R:{hip:35,knee:65,ankle:22,sho:60,elb:20}, n:0},
-  /* 왼발만 들어올린 비대칭 자세 — 오른발이 딛는 발 */
-  step :{L:{hip:14,knee:48,ankle:-14,sho:-22,elb:22},
-         R:{hip:2, knee:4, ankle:2,  sho:22, elb:16}, n:22}
+  ready:{L:{hip:8,knee:16,ankle:8,sho:12,elb:28},
+         R:{hip:8,knee:16,ankle:8,sho:12,elb:28}, n:0},
+  squat:{L:{hip:35,knee:65,ankle:25,sho:62,elb:18},
+         R:{hip:35,knee:65,ankle:25,sho:62,elb:18}, n:0},
+  /* 왼발만 들어올린 비대칭 자세 — 오른발이 딛는 발
+     왼다리가 앞 → 왼팔은 뒤 (대측 스윙) */
+  step :{L:{hip:20,knee:50,ankle:20,sho:-22,elb:24},
+         R:{hip:-4,knee:6, ankle:10,sho:22, elb:16}, n:22}
 };
 document.querySelectorAll('[data-pose]').forEach(function(b){
   b.onclick = function(){
@@ -1471,9 +1496,9 @@ function gait(p){
    → 낮은 쪽 발바닥이 항상 y=0 에 닿습니다. */
 function soleHeight(j){
   const d = Math.PI/180;
-  const t1 = -j.hip*d;            // 대퇴 기울기
-  const t2 = t1 + j.knee*d;       // 정강이 기울기
-  const t3 = t2 - j.ankle*d;      // 발판 기울기
+  const t1 =  j.hip*d;            // 대퇴 기울기 (+ = 앞)
+  const t2 = t1 - j.knee*d;       // 정강이 기울기 (무릎은 뒤로 접힘)
+  const t3 = t2 + j.ankle*d;      // 발판 기울기 (+ = 발끝 위)
   const ankleY = -9.5*Math.cos(t1) - 9.5*Math.cos(t2);   // 고관절 기준 발목
   return ankleY - 4.0*Math.cos(t3);                       // 발바닥
 }
