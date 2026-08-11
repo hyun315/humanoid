@@ -189,6 +189,14 @@ h4.gh:first-child{margin-top:0;}
         <button class="chip" data-pose="step">한발들기</button>
         <button class="chip" id="walkBtn">보행 재생 ▶</button>
       </div>
+      <div class="row">
+        <div class="rlabel"><span>보행 속도</span><span id="v-spd">1.0×</span></div>
+        <input type="range" id="s-spd" min="20" max="220" value="100">
+      </div>
+      <div class="rlabel" style="margin-bottom:10px">
+        <span style="font-size:11.5px;color:var(--dim)">현재 위상</span>
+        <span id="v-phase" style="color:var(--green)">정지</span>
+      </div>
       <h4 class="gh">다리 · MG996R</h4>
       <div class="row"><div class="rlabel"><span>고관절 S6/S7</span><span id="v-hip">0°</span></div>
         <input type="range" id="s-hip" min="-30" max="45" value="0"></div>
@@ -974,7 +982,11 @@ const FACES = [
 
 /* ---------- 상태 ---------- */
 const S = {step:1, exp:0, servo:true, label:true, dim:true, elec:true, com:false, edge:true, spin:false,
-           hip:0, knee:0, ankle:0, sho:0, elb:0, neck:0, walking:false, wt:0};
+           hip:0, knee:0, ankle:0, sho:0, elb:0, neck:0, walking:false, wt:0,
+           /* 좌우 다리·팔은 독립 상태 — 보행 시 반대 위상으로 움직임 */
+           spd:1.0,
+           LJ:{hip:0,knee:0,ankle:0,sho:0,elb:0},
+           RJ:{hip:0,knee:0,ankle:0,sho:0,elb:0}};
 
 const STEPS = [
  ['STEP 04','발 + 발목 관절','D5 발판을 2겹으로 접착하고 D6 브래킷을 U자로 세웁니다. <b>발목축은 앞에서 50mm, 뒤에서 35mm</b> — 앞을 길게 빼는 것이 전방 전도를 막는 핵심입니다. 서보 반대편에는 반드시 623ZZ 베어링 프리축을 넣으세요.'],
@@ -1036,11 +1048,13 @@ function proj(c){
 /* ---------- 월드 변환 계산 ---------- */
 function updWorld(){
   const rad = Math.PI/180;
-  legs.L.hip.rx = -S.hip*rad;   legs.R.hip.rx = -S.hip*rad;
-  legs.L.knee.rx = S.knee*rad;  legs.R.knee.rx = S.knee*rad;
-  legs.L.ankle.rx= -S.ankle*rad;legs.R.ankle.rx=-S.ankle*rad;
-  arms.L.sho.rx = -S.sho*rad;   arms.R.sho.rx = -S.sho*rad;
-  arms.L.elb.rx = S.elb*rad;    arms.R.elb.rx = S.elb*rad;
+  groundLock();
+  const L = S.LJ, R = S.RJ;
+  legs.L.hip.rx   = -L.hip*rad;    legs.R.hip.rx   = -R.hip*rad;
+  legs.L.knee.rx  =  L.knee*rad;   legs.R.knee.rx  =  R.knee*rad;
+  legs.L.ankle.rx = -L.ankle*rad;  legs.R.ankle.rx = -R.ankle*rad;
+  arms.L.sho.rx   = -L.sho*rad;    arms.R.sho.rx   = -R.sho*rad;
+  arms.L.elb.rx   =  L.elb*rad;    arms.R.elb.rx   =  R.elb*rad;
   neck.ry = S.neck*rad;
 
   for(let i=0;i<nodes.length;i++){
@@ -1163,7 +1177,8 @@ function render(){
 
   /* 무게중심 */
   if(S.com && S.step>=8){
-    const c1 = toCam([0,18.0,-0.3]), c2 = toCam([0,0,-0.3]);
+    const gy = root.pos[1];
+    const c1 = toCam([0,18.0+gy,-0.3]), c2 = toCam([0,0,-0.3]);
     if(c1[2]>1 && c2[2]>1){
       const p1=proj(c1), p2=proj(c2);
       ctx.setLineDash([6,5]);
@@ -1344,31 +1359,59 @@ const JM = [['hip','v-hip','s-hip'],['knee','v-knee','s-knee'],['ankle','v-ankle
 JM.forEach(function(j){
   $(j[2]).oninput = function(){
     S[j[0]] = +this.value; $(j[1]).textContent = this.value + '°';
+    if(j[0] in S.LJ){ S.LJ[j[0]] = S[j[0]]; S.RJ[j[0]] = S[j[0]]; }
     stopWalk();
   };
 });
-function setJoints(o, silent){
+/* 슬라이더 값을 좌우 양쪽에 동일하게 적용 (수동 조작용) */
+function setJoints(o){
   for(const k in o){
     S[k] = Math.round(o[k]);
+    if(k in S.LJ){ S.LJ[k] = S[k]; S.RJ[k] = S[k]; }
     for(let i=0;i<JM.length;i++) if(JM[i][0]===k){
       $(JM[i][2]).value = S[k]; $(JM[i][1]).textContent = S[k]+'°';
     }
   }
 }
+/* 좌우를 따로 세팅 (보행·비대칭 자세용). 슬라이더에는 좌측 값을 표시 */
+function setSides(L, R, neckVal){
+  for(const k in L) S.LJ[k] = Math.round(L[k]);
+  for(const k in R) S.RJ[k] = Math.round(R[k]);
+  if(neckVal !== undefined) S.neck = Math.round(neckVal);
+  for(let i=0;i<JM.length;i++){
+    const k = JM[i][0];
+    const v = (k==='neck') ? S.neck : S.LJ[k];
+    S[k] = v;
+    $(JM[i][2]).value = v; $(JM[i][1]).textContent = v+'°';
+  }
+}
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
 const POSES = {
-  stand:{hip:0,knee:0,ankle:0,sho:0,elb:0,neck:0},
-  ready:{hip:8,knee:16,ankle:8,sho:12,elb:30,neck:0},
-  squat:{hip:35,knee:65,ankle:22,sho:60,elb:20,neck:0},
-  step :{hip:-18,knee:45,ankle:-12,sho:25,elb:15,neck:30}
+  stand:{L:{hip:0,knee:0,ankle:0,sho:0,elb:0},
+         R:{hip:0,knee:0,ankle:0,sho:0,elb:0}, n:0},
+  ready:{L:{hip:8,knee:16,ankle:8,sho:12,elb:30},
+         R:{hip:8,knee:16,ankle:8,sho:12,elb:30}, n:0},
+  squat:{L:{hip:35,knee:65,ankle:22,sho:60,elb:20},
+         R:{hip:35,knee:65,ankle:22,sho:60,elb:20}, n:0},
+  /* 왼발만 들어올린 비대칭 자세 — 오른발이 딛는 발 */
+  step :{L:{hip:14,knee:48,ankle:-14,sho:-22,elb:22},
+         R:{hip:2, knee:4, ankle:2,  sho:22, elb:16}, n:22}
 };
 document.querySelectorAll('[data-pose]').forEach(function(b){
   b.onclick = function(){
     document.querySelectorAll('[data-pose]').forEach(function(x){x.classList.remove('on');});
-    b.classList.add('on'); stopWalk(); setJoints(POSES[b.dataset.pose]);
+    b.classList.add('on'); stopWalk();
+    const P = POSES[b.dataset.pose];
+    setSides(P.L, P.R, P.n);
   };
 });
+$('s-spd').oninput = function(){
+  S.spd = (+this.value)/100;
+  $('v-spd').textContent = S.spd.toFixed(1) + '×';
+};
 function stopWalk(){
   S.walking=false;
+  $('v-phase').textContent = '정지';
   $('walkBtn').classList.remove('act');
   $('walkBtn').textContent='보행 재생 ▶';
 }
@@ -1398,6 +1441,47 @@ document.querySelectorAll('[data-tg]').forEach(function(b){
   };
 });
 
+/* ---------- 보행 사이클 (인체 직립보행 근사) ----------
+   한쪽 다리의 위상 p. 반대쪽 다리는 p+π 를 넣어 항상 교대로 움직입니다.
+     cos(p) > 0 → 유각기(swing) : 무릎을 굽혀 발을 들고 앞으로
+     cos(p) < 0 → 입각기(stance): 발이 땅에 붙어 몸을 뒤로 밀어냄
+   팔은 같은 쪽 다리와 반대로 흔들립니다 (대측 스윙 = 사람의 걸음). */
+const GAIT = {
+  HIP:16,        // 고관절 앞뒤 스윙 진폭
+  KNEE:42,       // 유각기 무릎 굽힘 최대
+  KSTANCE:6,     // 입각기 무릎 미세 굽힘 (충격 흡수)
+  ARM:17,        // 어깨 스윙 진폭 (다리보다 작게)
+  ELB:18         // 팔꿈치 기본 굽힘
+};
+function gait(p){
+  const sw = Math.max(0, Math.cos(p));          // 유각기에서만 0→1
+  const hip  = GAIT.HIP * Math.sin(p);
+  const knee = GAIT.KSTANCE + (GAIT.KNEE-GAIT.KSTANCE) * sw;
+  /* 발바닥을 지면과 나란히 : 순 피치각 (-hip + knee - ankle) = 0 */
+  const ankle = clamp(knee - hip, -25, 25);
+  /* 대측 스윙 — 왼다리가 앞이면 왼팔은 뒤 */
+  const sho = -GAIT.ARM * Math.sin(p);
+  const elb = GAIT.ELB + 9*sw;
+  return {hip:hip, knee:knee, ankle:ankle, sho:sho, elb:elb};
+}
+
+/* ---------- 접지 보정 ----------
+   다리는 강체라 고관절만 돌려도 발이 뜹니다. 사람은 딛는 다리 쪽으로
+   골반이 내려앉으며 발을 땅에 붙이는데, 그것을 루트 높이로 재현합니다.
+   → 낮은 쪽 발바닥이 항상 y=0 에 닿습니다. */
+function soleHeight(j){
+  const d = Math.PI/180;
+  const t1 = -j.hip*d;            // 대퇴 기울기
+  const t2 = t1 + j.knee*d;       // 정강이 기울기
+  const t3 = t2 - j.ankle*d;      // 발판 기울기
+  const ankleY = -9.5*Math.cos(t1) - 9.5*Math.cos(t2);   // 고관절 기준 발목
+  return ankleY - 4.0*Math.cos(t3);                       // 발바닥
+}
+function groundLock(){
+  const s = Math.min(soleHeight(S.LJ), soleHeight(S.RJ));
+  root.pos[1] = -(23.0 + s);
+}
+
 /* ---------- 루프 ---------- */
 setStep(1);
 cam.r = cam.gr; cam.ty = cam.gy; updCam();
@@ -1414,9 +1498,11 @@ function loop(now){
   }
   if(S.spin){ cam.th += dt*0.32; updCam(); }
   if(S.walking){
-    S.wt += dt*1.6;
-    const a = Math.sin(S.wt), b = Math.max(0, Math.sin(S.wt*2));
-    setJoints({hip:a*16, knee:b*38, ankle:-a*9, sho:-a*22, elb:18+b*10});
+    S.wt += dt*1.5*S.spd;
+    setSides(gait(S.wt), gait(S.wt + Math.PI), 0);
+    const swL = Math.cos(S.wt) > 0;
+    $('v-phase').textContent = swL ? '왼발 들어 앞으로 (오른발 지지)'
+                                   : '오른발 들어 앞으로 (왼발 지지)';
   }
   render();
   requestAnimationFrame(loop);
