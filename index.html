@@ -15,16 +15,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #cv{position:fixed;top:0;left:0;width:100%;height:100%;display:block;touch-action:none;}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;}
 
-/* ===== 넓은 화면: 좌측 조작판 + 우측 3D 뷰 ===== */
-@media (min-width:820px){
-  :root{ --pw:360px; }
-  #panel{top:0;bottom:0;left:0;right:auto;width:360px;max-height:none;
-    border-top:0;border-right:1px solid var(--line);overflow-y:auto;}
-  #grip{display:none;}
-  #panel .pbody{display:block !important;padding:16px 16px 40px;}
-  #cv{left:360px;width:calc(100% - 360px);}
-  #top{left:360px;}
-}
+/* ===== 2단 레이아웃 — 가로 비율일 때 JS 가 body.side 를 붙임 =====
+   기기 폭 기준선 대신 실제 가로/세로 비율로 판정하므로
+   아이폰 가로(812~932px)에서도 확실히 적용됩니다. */
+:root{ --pw:0px; }
+body.side #panel{top:0;bottom:0;left:0;right:auto;width:var(--pw);
+  max-height:none;border-top:0;border-right:1px solid var(--line);overflow-y:auto;}
+body.side #grip{display:none;}
+body.side #panel .pbody{display:block !important;padding:14px 13px 44px;}
+body.side #cv{left:var(--pw);width:calc(100% - var(--pw));}
+body.side #top{left:var(--pw);}
+
+/* 세로가 짧은 가로 화면(아이폰)에서는 헤더·여백을 줄임 */
+body.short #top{padding:7px 12px 10px;}
+body.short #top h1{font-size:13px;}
+body.short #top .eb{font-size:8.5px;}
+body.short #top .st{display:none;}
+body.short.side #panel .pbody{padding:10px 11px 40px;}
+body.short .stepbox{padding:7px 10px;margin-bottom:9px;}
+body.short .row{margin-bottom:10px;}
+body.short h4.gh{margin:11px 0 6px;}
 
 #top{position:fixed;top:0;left:0;right:0;padding:12px 14px 16px;
   background:linear-gradient(to bottom,rgba(7,24,43,.95),rgba(7,24,43,0));pointer-events:none;z-index:5;}
@@ -528,6 +538,35 @@ h4.gh:first-child{margin-top:0;}
     <tr><td class="n">11~15</td><td colspan="6" style="color:#89aec6">예비 — REV.03 좌우축 확장용</td></tr>
   </tbody></table></div>
   <div class="tip2"><b>좌우 대칭 서보는 방향이 반대입니다.</b> 좌측 무릎을 90→120°로 굽히면 우측은 90→60°로 가야 같은 동작입니다. 코드의 invert 배열로 처리하니 조립은 그냥 대칭으로 하세요.</div>
+  <h3>부호 규약 (펌웨어 기준)</h3>
+  <p>이 표가 STEP 12 코드에서 각 서보의 회전 방향을 정하는 기준입니다. 3D 뷰어의 동작과 완전히 일치하도록 검증되어 있습니다. 로봇의 <b class="hl">정면은 −Z</b>, 서보 중립은 전 채널 90°이며, 아래 각도는 중립에서의 편차입니다.</p>
+  <div class="tw"><table class="d">
+    <thead><tr><th>관절</th><th>+ 각도일 때</th><th>− 각도일 때</th><th>기구 확인법</th></tr></thead><tbody>
+    <tr><td>고관절</td><td>대퇴가 <b class="hl">앞으로</b></td><td>대퇴가 뒤로</td><td>무릎이 몸 앞쪽으로 나오면 +</td></tr>
+    <tr><td>무릎</td><td>정강이가 <b class="hl">뒤로 접힘</b></td><td>(사용 안 함)</td><td>발뒤꿈치가 엉덩이 쪽으로 오면 +</td></tr>
+    <tr><td>발목</td><td>발끝이 <b class="hl">위로</b></td><td>발끝이 아래로</td><td>발끝이 뒤꿈치보다 높으면 +</td></tr>
+    <tr><td>어깨</td><td>팔이 <b class="hl">앞으로</b></td><td>팔이 뒤로</td><td>팔꿈치가 몸 앞쪽으로 나오면 +</td></tr>
+    <tr><td>팔꿈치</td><td>아래팔이 <b class="hl">앞으로 굽힘</b></td><td>(사용 안 함)</td><td>손이 몸 앞쪽으로 오면 +</td></tr>
+    <tr><td>목</td><td>머리가 <b class="hl">왼쪽으로</b></td><td>머리가 오른쪽으로</td><td>수평면 회전</td></tr>
+  </tbody></table></div>
+  <div class="cal"><b>발바닥 수평 조건 — 보행 코드의 핵심 공식</b><br>
+    발판이 지면과 나란하려면 세 관절 각의 합이 0이어야 합니다.<br>
+    <b>순 피치각 = 고관절 − 무릎 + 발목 = 0</b>, 즉 <b>발목 = 무릎 − 고관절</b><br>
+    예) 고관절 20° · 무릎 50° → 발목 30°. 발목 가동범위(±25°)를 넘으면 그만큼 발이 기울어지므로, 보폭이나 무릎 굽힘을 줄여야 합니다.</div>
+  <div class="tip2"><b>좌우 대칭 서보는 실제 회전이 반대입니다.</b> 위 표는 <b>논리 각도</b> 기준이고, 실제 PWM 값을 낼 때 오른쪽 다리·팔은 부호를 뒤집습니다. 코드에서는 <b>invert[11]</b> 배열 하나로 처리하니, 조립할 때는 그냥 좌우 대칭으로 붙이면 됩니다.</div>
+
+  <h3>보행 사이클 (정적 보행)</h3>
+  <p>한쪽 다리의 위상을 p라 하면 반대쪽은 p+180°를 넣어 항상 한 발씩 교대로 움직입니다. cos(p) &gt; 0 구간이 유각기(발을 들어 앞으로), cos(p) &lt; 0 구간이 입각기(발이 땅에 붙어 몸을 밀어냄)입니다.</p>
+  <div class="tw"><table class="d">
+    <thead><tr><th>항목</th><th>값</th><th>비고</th></tr></thead><tbody>
+    <tr><td>고관절 스윙 진폭</td><td class="n">±16°</td><td>보폭을 결정. 처음에는 더 줄여서 시작하세요.</td></tr>
+    <tr><td>유각기 무릎 굽힘</td><td class="n">최대 42°</td><td>발을 지면에서 떼는 역할</td></tr>
+    <tr><td>입각기 무릎 굽힘</td><td class="n">6°</td><td>사람도 딛는 다리를 완전히 펴지 않음 (충격 흡수)</td></tr>
+    <tr><td>어깨 스윙 진폭</td><td class="n">±17°</td><td><b class="hl">대측 스윙</b> — 왼다리가 앞이면 왼팔은 뒤</td></tr>
+    <tr><td>팔꿈치 굽힘</td><td class="n">18~27°</td><td>유각기에 조금 더 굽힘</td></tr>
+    <tr><td>골반 상하 진동</td><td class="n">약 6mm</td><td>딛는 발이 지면에 붙도록 자동 계산되는 결과값</td></tr>
+  </tbody></table></div>
+  <div class="crit2"><b>3D 애니메이션은 이상적인 경우입니다.</b> 실제 로봇은 좌우 기울임 자유도가 없어, 발을 드는 순간 지지면이 발 하나(85×60mm)로 줄면서 옆으로 넘어지려 합니다. STEP 12-6의 실제 보행 코드는 이보다 <b>훨씬 느리게</b>, 그리고 발을 들기 <b>전에 몸통을 지지발 쪽으로 먼저 옮기는 단계</b>를 반드시 넣어야 합니다.</div>
 </section>
 
 <section id="d7">
@@ -1022,7 +1061,23 @@ updCam();
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 let W=0,H=0,DPR=1,FOC=1;
+/* 가로/세로 비율로 2단 레이아웃 여부를 결정 */
+function layout(){
+  const w = window.innerWidth, hh = window.innerHeight;
+  /* 가로가 세로보다 넓으면(가로 모드) 폭 560 이상, 아니면 폭 900 이상일 때 2단 */
+  const side = (w > hh && w >= 560) || w >= 900;
+  document.body.classList.toggle('side', side);
+  document.body.classList.toggle('short', hh < 500);
+  let pw = 0;
+  if(side){
+    pw = Math.round(w * 0.34);
+    pw = Math.max(238, Math.min(360, pw));
+  }
+  document.documentElement.style.setProperty('--pw', pw + 'px');
+}
+
 function resize(){
+  layout();
   DPR = Math.min(window.devicePixelRatio||1, 2);
   const rect = cv.getBoundingClientRect();
   W = Math.max(1, Math.round(rect.width));
@@ -1033,6 +1088,11 @@ function resize(){
 }
 resize();
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){
+  /* iOS 는 회전 직후 크기 보고가 한 박자 늦어 두 번 재계산 */
+  resize(); setTimeout(resize, 120); setTimeout(resize, 400);
+});
+if(window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
 function toCam(p){
   const dx=p[0]-eye[0], dy=p[1]-eye[1], dz=p[2]-eye[2];
