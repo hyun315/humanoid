@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>휴머노이드 로봇 3D 조립 교재 (오프라인)</title>
+<style>
+:root{
+  --bg:#07182b; --panel:rgba(9,30,52,.94); --line:#2b6288; --cyan:#7ec8e3;
+  --ink:#e6f2fa; --dim:#89aec6; --amber:#f0a83a; --violet:#a58bd8; --green:#5fc98a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;}
+#cv{position:fixed;inset:0;display:block;touch-action:none;}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;}
+
+#top{position:fixed;top:0;left:0;right:0;padding:12px 14px 16px;
+  background:linear-gradient(to bottom,rgba(7,24,43,.95),rgba(7,24,43,0));pointer-events:none;z-index:5;}
+#top .eb{font-family:ui-monospace,Menlo,monospace;font-size:9.5px;letter-spacing:.2em;color:var(--amber);margin:0;}
+#top h1{margin:3px 0 0;font-size:16px;font-weight:700;}
+#top .st{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--dim);margin-top:2px;}
+
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);
+  border-top:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+#grip{height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+#grip div{width:40px;height:3px;background:var(--line);border-radius:2px;}
+.pbody{padding:0 14px 18px;}
+#panel.min .pbody{display:none;}
+
+.tabs{display:flex;gap:1px;background:var(--line);border:1px solid var(--line);margin-bottom:14px;}
+.tabs button{flex:1;background:var(--bg);color:var(--dim);border:0;padding:9px 4px;
+  font-family:ui-monospace,Menlo,monospace;font-size:11px;cursor:pointer;}
+.tabs button.on{background:var(--amber);color:#07182b;font-weight:700;}
+.tab{display:none;} .tab.on{display:block;}
+
+.row{margin-bottom:13px;}
+.rlabel{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;}
+.rlabel span:first-child{font-size:12.5px;font-weight:500;}
+.rlabel span:last-child{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--cyan);}
+input[type=range]{width:100%;-webkit-appearance:none;background:transparent;margin:0;height:24px;}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--line);border-radius:2px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;
+  background:var(--amber);margin-top:-9.5px;border:2px solid var(--bg);}
+input[type=range]::-moz-range-track{height:3px;background:var(--line);}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--amber);border:2px solid var(--bg);}
+
+.stepbox{border:1px solid var(--line);padding:10px 12px;margin-bottom:12px;background:rgba(43,98,136,.15);}
+.stepbox .sn{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--amber);letter-spacing:.14em;}
+.stepbox h3{margin:2px 0 5px;font-size:14px;font-weight:600;}
+.stepbox p{margin:0;font-size:12.5px;line-height:1.65;}
+.stepbox b{color:var(--amber);}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.chip{background:transparent;border:1px solid var(--line);color:var(--dim);
+  font-family:ui-monospace,Menlo,monospace;font-size:11px;padding:6px 10px;cursor:pointer;border-radius:2px;}
+.chip.on{border-color:var(--amber);color:var(--amber);}
+.chip.act{background:var(--green);border-color:var(--green);color:#07182b;font-weight:700;}
+
+.hint{font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:var(--dim);
+  line-height:1.75;border-left:2px solid var(--line);padding-left:8px;margin-top:10px;}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-family:ui-monospace,Menlo,monospace;
+  font-size:9.5px;color:var(--dim);margin-top:10px;}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:4px;vertical-align:-1px;}
+h4.gh{font-family:ui-monospace,Menlo,monospace;font-size:9.5px;letter-spacing:.14em;color:var(--amber);
+  margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line);}
+h4.gh:first-child{margin-top:0;}
+</style>
+</head>
+<body>
+
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <p class="eb">3D INTERACTIVE BUILD GUIDE · REV.03 · OFFLINE</p>
+  <h1>폼보드 이족보행 휴머노이드</h1>
+  <div class="st">드래그 회전 · 두 손가락 확대 · 아래 패널로 조작</div>
+</div>
+
+<div id="panel">
+  <div id="grip"><div></div></div>
+  <div class="pbody">
+    <div class="tabs">
+      <button class="on" data-tab="build">조립</button>
+      <button data-tab="joint">관절</button>
+      <button data-tab="view">보기</button>
+    </div>
+
+    <div class="tab on" id="tab-build">
+      <div class="stepbox">
+        <span class="sn" id="stepNum">STEP 04</span>
+        <h3 id="stepTitle">발 + 발목 관절</h3>
+        <p id="stepDesc"></p>
+      </div>
+      <div class="row">
+        <div class="rlabel"><span>조립 단계</span><span id="stepVal">1 / 8</span></div>
+        <input type="range" id="stepSlider" min="1" max="8" step="1" value="1">
+      </div>
+      <div class="row">
+        <div class="rlabel"><span>분해도 (Exploded View)</span><span id="expVal">0%</span></div>
+        <input type="range" id="expSlider" min="0" max="100" step="1" value="0">
+      </div>
+      <div class="hint">
+        단계를 올리면 부재가 순서대로 쌓입니다.<br>
+        분해도를 올리면 각 부재가 조립 방향으로 벌어져 결합 구조가 보입니다.
+      </div>
+    </div>
+
+    <div class="tab" id="tab-joint">
+      <div class="chips">
+        <button class="chip on" data-pose="stand">차렷</button>
+        <button class="chip" data-pose="ready">준비자세</button>
+        <button class="chip" data-pose="squat">스쿼트</button>
+        <button class="chip" data-pose="step">한발들기</button>
+        <button class="chip" id="walkBtn">보행 재생 ▶</button>
+      </div>
+      <h4 class="gh">다리 · MG996R</h4>
+      <div class="row"><div class="rlabel"><span>고관절 S6/S7</span><span id="v-hip">0°</span></div>
+        <input type="range" id="s-hip" min="-30" max="45" value="0"></div>
+      <div class="row"><div class="rlabel"><span>무릎 S8/S9</span><span id="v-knee">0°</span></div>
+        <input type="range" id="s-knee" min="0" max="70" value="0"></div>
+      <div class="row"><div class="rlabel"><span>발목 S10/S11</span><span id="v-ankle">0°</span></div>
+        <input type="range" id="s-ankle" min="-25" max="25" value="0"></div>
+      <h4 class="gh">상체 · MG90S</h4>
+      <div class="row"><div class="rlabel"><span>어깨 S2/S3</span><span id="v-sho">0°</span></div>
+        <input type="range" id="s-sho" min="-90" max="90" value="0"></div>
+      <div class="row"><div class="rlabel"><span>팔꿈치 S4/S5</span><span id="v-elb">0°</span></div>
+        <input type="range" id="s-elb" min="0" max="120" value="0"></div>
+      <div class="row"><div class="rlabel"><span>목 S1</span><span id="v-neck">0°</span></div>
+        <input type="range" id="s-neck" min="-80" max="80" value="0"></div>
+      <div class="hint">
+        좌우 대칭 서보는 실제 회전 방향이 반대입니다.<br>
+        코드에서 invert 배열로 처리하므로 조립은 대칭으로 하면 됩니다.
+      </div>
+    </div>
+
+    <div class="tab" id="tab-view">
+      <div class="chips">
+        <button class="chip" data-view="front">정면</button>
+        <button class="chip" data-view="side">측면</button>
+        <button class="chip on" data-view="iso">사시도</button>
+        <button class="chip" data-view="top">평면</button>
+      </div>
+      <div class="chips">
+        <button class="chip on" data-tg="servo">서보</button>
+        <button class="chip on" data-tg="label">라벨</button>
+        <button class="chip on" data-tg="elec">전장품</button>
+        <button class="chip" data-tg="com">무게중심</button>
+        <button class="chip" data-tg="edge">외곽선</button>
+        <button class="chip" data-tg="spin">자동회전</button>
+      </div>
+      <div class="legend">
+        <span><i style="background:#E0D6C3"></i>폼보드</span>
+        <span><i style="background:#f0a83a"></i>서보모터</span>
+        <span><i style="background:#a58bd8"></i>전장품</span>
+        <span><i style="background:#5fc98a"></i>베어링·무게중심</span>
+      </div>
+      <div class="hint">전고 455mm · 11 DOF · 예상중량 1.1kg · 그리드 1칸 = 50mm</div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   자체 3D 렌더러 — 외부 라이브러리 없음 (오프라인 동작)
+   좌표계: Y 위, 1 단위 = 1cm, -Z 가 로봇 정면
+   ========================================================= */
+
+/* ---------- 3x3 회전 + 이동 변환 ---------- */
+function T(){ return {r:[1,0,0, 0,1,0, 0,0,1], t:[0,0,0]}; }
+function rotX(a){ const c=Math.cos(a), s=Math.sin(a);
+  return {r:[1,0,0, 0,c,-s, 0,s,c], t:[0,0,0]}; }
+function rotY(a){ const c=Math.cos(a), s=Math.sin(a);
+  return {r:[c,0,s, 0,1,0, -s,0,c], t:[0,0,0]}; }
+function mul3(a,b){ const o=new Array(9);
+  for(let i=0;i<3;i++) for(let j=0;j<3;j++){
+    o[i*3+j] = a[i*3]*b[j] + a[i*3+1]*b[3+j] + a[i*3+2]*b[6+j];
+  } return o; }
+function apply3(r,v){ return [
+  r[0]*v[0]+r[1]*v[1]+r[2]*v[2],
+  r[3]*v[0]+r[4]*v[1]+r[5]*v[2],
+  r[6]*v[0]+r[7]*v[1]+r[8]*v[2]]; }
+function compose(A,B){ // A 다음 B(자식) → world
+  const r = mul3(A.r, B.r);
+  const bt = apply3(A.r, B.t);
+  return {r:r, t:[A.t[0]+bt[0], A.t[1]+bt[1], A.t[2]+bt[2]]};
+}
+function xf(M,p){ const v=apply3(M.r,p); return [v[0]+M.t[0], v[1]+M.t[1], v[2]+M.t[2]]; }
+
+/* ---------- 재질 ---------- */
+const MAT = {
+  foam : {c:[224,214,195], a:1},
+  foam3: {c:[209,198,176], a:1},
+  servo: {c:[240,168,58],  a:1},
+  horn : {c:[186,196,204], a:1},
+  elec : {c:[165,139,216], a:1},
+  brg  : {c:[95,201,138],  a:1},
+  pet  : {c:[150,180,198], a:0.45},
+  rub  : {c:[40,52,64],    a:1}
+};
+
+/* ---------- 노드 트리 ---------- */
+const nodes = [];
+function N(name, parent, pos){
+  const n = {name:name, parent:parent, pos:pos||[0,0,0],
+             rx:0, ry:0, boxes:[], world:T()};
+  nodes.push(n); return n;
+}
+const boxes = [];
+function B(node, w,h,d, x,y,z, mat, step, kind, exp, label, lcls){
+  const b = {node:node, w:w,h:h,d:d, p:[x,y,z], mat:mat, step:step,
+             kind:kind||'foam', exp:exp||[0,0,0], label:label||null, lcls:lcls||''};
+  boxes.push(b); return b;
+}
+
+const root   = N('root', null, [0,0,0]);
+const pelvis = N('pelvis', root, [0,23.0,0]);
+const legs = {};
+
+[['L',-1],['R',1]].forEach(function(pair){
+  const side = pair[0], s = pair[1];
+  const hip   = N('hip'+side,   pelvis, [s*3.5, 0, 0]);
+  const knee  = N('knee'+side,  hip,    [0,-9.5,0]);
+  const ankle = N('ankle'+side, knee,   [0,-9.5,0]);
+  legs[side] = {hip:hip, knee:knee, ankle:ankle};
+
+  /* STEP1 — 발 + 발목 (발목축: 앞 50 / 뒤 35) */
+  B(ankle, 6.0,1.0,8.5,  0,-3.5,-0.75, MAT.foam, 1,'foam', [0,-6,0], side+' 발판 2겹');
+  B(ankle, 6.0,0.25,8.5, 0,-4.12,-0.75, MAT.rub, 1,'foam', [0,-9,0]);
+  B(ankle, 0.5,3.2,4.5, -2.0,-1.4,0, MAT.foam, 1,'foam', [-5,0,0]);
+  B(ankle, 0.5,3.2,4.5,  2.0,-1.4,0, MAT.foam, 1,'foam', [ 5,0,0]);
+  B(knee,  2.0,4.0,2.0,  0,-9.5,1.5, MAT.servo, 1,'servo', [0,0,7], side+' 발목 S'+(s<0?'10':'11'),'sv');
+  B(ankle, 1.5,0.45,1.5, 0,0,0, MAT.horn, 1,'servo', [0,0,4]);
+  B(ankle, 0.7,1.1,1.1, -2.35,0,0, MAT.brg, 1,'foam', [-6,0,0]);
+  B(ankle, 0.7,1.1,1.1,  2.35,0,0, MAT.brg, 1,'foam', [ 6,0,0]);
+
+  /* STEP2 — 정강이(ㄷ자, 축간 95) + 무릎 */
+  B(ankle, 0.5,9.5,4.5, -2.0,4.75,0, MAT.foam, 2,'foam', [-5,0,0]);
+  B(ankle, 0.5,9.5,4.5,  2.0,4.75,0, MAT.foam, 2,'foam', [ 5,0,0]);
+  B(ankle, 4.0,9.5,0.5,  0,4.75,2.0, MAT.foam, 2,'foam', [0,0,6], side+' 정강이 95');
+  B(ankle, 0.18,3.0,3.4, -2.4,8.4,0, MAT.pet, 2,'foam', [-8,0,0]);
+  B(ankle, 0.18,3.0,3.4,  2.4,8.4,0, MAT.pet, 2,'foam', [ 8,0,0]);
+  B(hip,   2.0,4.0,2.0,  0,-9.5,1.5, MAT.servo, 2,'servo', [0,0,7], side+' 무릎 S'+(s<0?'8':'9'),'sv');
+  B(knee,  1.5,0.45,1.5, 0,0,0, MAT.horn, 2,'servo', [0,0,4]);
+  B(knee,  0.7,1.1,1.1, -2.35,0,0, MAT.brg, 2,'foam', [-6,0,0]);
+  B(knee,  0.7,1.1,1.1,  2.35,0,0, MAT.brg, 2,'foam', [ 6,0,0]);
+
+  /* STEP3 — 대퇴(ㄷ자, 축간 95) + 고관절 */
+  B(knee, 0.5,9.5,4.5, -2.0,4.75,0, MAT.foam, 3,'foam', [-5,0,0]);
+  B(knee, 0.5,9.5,4.5,  2.0,4.75,0, MAT.foam, 3,'foam', [ 5,0,0]);
+  B(knee, 4.0,9.5,0.5,  0,4.75,2.0, MAT.foam, 3,'foam', [0,0,6], side+' 대퇴 95');
+  B(knee, 0.18,3.0,3.4, -2.4,8.4,0, MAT.pet, 3,'foam', [-8,0,0]);
+  B(knee, 0.18,3.0,3.4,  2.4,8.4,0, MAT.pet, 3,'foam', [ 8,0,0]);
+  B(pelvis, 2.0,4.0,2.0, s*3.5,0,1.5, MAT.servo, 3,'servo', [0,0,7], side+' 고관절 S'+(s<0?'6':'7'),'sv');
+  B(hip,  1.5,0.45,1.5, 0,0,0, MAT.horn, 3,'servo', [0,0,4]);
+  B(hip,  0.7,1.1,1.1, -2.35,0,0, MAT.brg, 3,'foam', [-6,0,0]);
+  B(hip,  0.7,1.1,1.1,  2.35,0,0, MAT.brg, 3,'foam', [ 6,0,0]);
+});
+
+/* STEP4 — 골반판 */
+B(pelvis, 12.0,1.0,6.0, 0,1.0,0, MAT.foam, 4,'foam', [0,8,0], 'A5 골반판 2겹');
+B(pelvis, 11.0,0.18,5.2, 0,1.65,0, MAT.pet, 4,'foam', [0,12,0]);
+
+/* STEP5 — 동체 + 전장품 */
+const torso = N('torso', pelvis, [0,1.5,0]);
+B(torso, 12.0,14.5,0.5, 0,7.25,-2.75, MAT.foam, 5,'foam', [0,0,-10], 'A1 앞판');
+B(torso, 12.0,14.5,0.5, 0,7.25, 2.75, MAT.foam, 5,'foam', [0,0, 10], 'A2 뒷판');
+B(torso, 0.5,14.5,5.0, -5.75,7.25,0, MAT.foam, 5,'foam', [-10,0,0]);
+B(torso, 0.5,14.5,5.0,  5.75,7.25,0, MAT.foam, 5,'foam', [ 10,0,0]);
+B(torso, 12.0,0.5,6.0, 0,14.75,0, MAT.foam, 5,'foam', [0,9,0], 'A4 어깨판');
+B(torso, 3.5,2.5,10.0, 0,1.6,0, MAT.elec, 5,'elec', [0,-4,-12], 'LiPo 2S · 최하단');
+B(torso, 6.2,1.0,2.6, 0,5.4,0, MAT.elec, 5,'elec', [0,0,-12], 'PCA9685');
+B(torso, 5.4,1.0,2.8, 0,8.4,0, MAT.elec, 5,'elec', [0,0,-12], 'ESP32');
+B(torso, 2.1,0.8,1.6, 0,11.2,0, MAT.elec, 5,'elec', [0,0,-12], 'MPU6050 · 중앙수평');
+
+/* STEP6 — 팔 */
+const arms = {};
+[['L',-1],['R',1]].forEach(function(pair){
+  const side = pair[0], s = pair[1];
+  const sho = N('sho'+side, torso, [s*6.9, 13.0, 0]);
+  const elb = N('elb'+side, sho,   [0,-7.5,0]);
+  arms[side] = {sho:sho, elb:elb};
+  B(torso, 2.0,3.0,2.0, s*6.35,13.0,1.2, MAT.servo, 6,'servo', [s*7,0,4], side+' 어깨 S'+(s<0?'2':'3'),'sv');
+  B(sho, 0.4,7.5,2.2, -0.9,-3.75,0, MAT.foam3, 6,'foam', [s*4,0,0]);
+  B(sho, 0.4,7.5,2.2,  0.9,-3.75,0, MAT.foam3, 6,'foam', [s*4,0,0]);
+  B(sho, 2.2,7.5,0.4, 0,-3.75,1.1, MAT.foam3, 6,'foam', [0,0,5], side+' 상완 75');
+  B(elb, 1.6,2.4,1.6, 0,0,1.2, MAT.servo, 6,'servo', [0,0,6], side+' 팔꿈치 S'+(s<0?'4':'5'),'sv');
+  B(elb, 2.2,7.0,2.2, 0,-3.5,0, MAT.foam3, 6,'foam', [0,-5,0], side+' 하완 70');
+  B(elb, 2.5,4.5,0.6, 0,-8.3,0, MAT.foam3, 6,'foam', [0,-10,0]);
+});
+
+/* STEP7 — 머리 */
+const neck = N('neck', torso, [0,16.0,0]);
+B(torso, 2.0,2.6,2.0, 0,15.6,0, MAT.servo, 7,'servo', [0,5,0], '목 S1','sv');
+B(neck, 6.0,6.0,5.0, 0,3.2,0, MAT.foam3, 7,'foam', [0,11,0], '머리 60×50×60');
+B(neck, 1.0,1.0,0.4, -1.4,3.6,-2.65, MAT.brg, 7,'foam', [0,14,0]);
+B(neck, 1.0,1.0,0.4,  1.4,3.6,-2.65, MAT.brg, 7,'foam', [0,14,0]);
+
+/* ---------- 박스 → 면 ---------- */
+const CORN = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+const FACES = [
+  {i:[0,3,2,1], n:[0,0,-1]}, {i:[4,5,6,7], n:[0,0,1]},
+  {i:[0,1,5,4], n:[0,-1,0]}, {i:[3,7,6,2], n:[0,1,0]},
+  {i:[0,4,7,3], n:[-1,0,0]}, {i:[1,2,6,5], n:[1,0,0]}
+];
+
+/* ---------- 상태 ---------- */
+const S = {step:1, exp:0, servo:true, label:true, elec:true, com:false, edge:true, spin:false,
+           hip:0, knee:0, ankle:0, sho:0, elb:0, neck:0, walking:false, wt:0};
+
+const STEPS = [
+ ['STEP 04','발 + 발목 관절','D5 발판을 2겹으로 접착하고 D6 브래킷을 U자로 세웁니다. <b>발목축은 앞에서 50mm, 뒤에서 35mm</b> — 앞을 길게 빼는 것이 전방 전도를 막는 핵심입니다. 서보 반대편에는 반드시 623ZZ 베어링 프리축을 넣으세요.'],
+ ['STEP 05','정강이 + 무릎','D3 측판 2장 + D4 배판으로 ㄷ자 채널. 축간 <b>95mm</b>. 배선 통로에 서보 연장선을 <b>미리</b> 통과시키세요 — 조립 후에는 넣을 수 없습니다.'],
+ ['STEP 06','대퇴 + 고관절','정강이와 동일한 ㄷ자 채널, 축간 <b>95mm</b>. 대퇴와 정강이가 같은 길이여야 역기구학(IK) 계산이 단순합니다. 반대쪽 다리는 반드시 <b>거울 대칭</b>으로.'],
+ ['STEP 07','골반 결합','A5 골반판(2겹+PET)에 고관절 서보를 <b>70mm 간격</b>으로 장착하고 다리 2짝 결합. 여기서 처음 스스로 섭니다 — 흔들어보고 유격 점검.'],
+ ['STEP 07','동체 + 전장품','A1~A4로 박스를 조립합니다. <b>배터리는 반드시 최하단</b>에 — 무게중심을 낮추는 가장 효과적인 방법. MPU6050은 동체 중앙에 수평으로 단단히 고정.'],
+ ['STEP 08','팔 (좌/우)','팔은 <b>3T 폼보드</b>로 가볍게. 무거우면 좌우 밸런스가 흔들려 보행이 어려워집니다. 상완 75mm, 하완 70mm.'],
+ ['STEP 09','머리','A4 어깨판 중앙에 목 서보 장착, 머리 하판에 혼 직결. 머리 무게 <b>80g 이하</b> — 무거우면 무게중심이 급격히 올라갑니다.'],
+ ['STEP 11','완성 · 무게중심 검증','전체 조립 완료. 무게중심이 <b>바닥 180mm 이하</b>, 수직 투영선이 <b>발판 범위 안</b>에 들어오는지 확인하세요. 보기 탭의 무게중심 버튼으로 볼 수 있습니다.']
+];
+
+/* ---------- 카메라 ---------- */
+const cam = {th:0.62, ph:1.22, r:95, tx:0, ty:22, tz:0};
+let eye = [0,0,0], fwd=[0,0,1], rgt=[1,0,0], upv=[0,1,0];
+function updCam(){
+  eye = [cam.tx + cam.r*Math.sin(cam.ph)*Math.sin(cam.th),
+         cam.ty + cam.r*Math.cos(cam.ph),
+         cam.tz + cam.r*Math.sin(cam.ph)*Math.cos(cam.th)];
+  const t=[cam.tx,cam.ty,cam.tz];
+  let f=[t[0]-eye[0], t[1]-eye[1], t[2]-eye[2]];
+  const fl=Math.hypot(f[0],f[1],f[2]); f=[f[0]/fl,f[1]/fl,f[2]/fl];
+  let r=[f[1]*0-f[2]*1, f[2]*0-f[0]*0, f[0]*1-f[1]*0]; // cross(f,[0,1,0])
+  const rl=Math.hypot(r[0],r[1],r[2])||1; r=[r[0]/rl,r[1]/rl,r[2]/rl];
+  const u=[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  fwd=f; rgt=r; upv=u;
+}
+updCam();
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W=0,H=0,DPR=1,FOC=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  FOC = (H*0.5) / Math.tan(38*Math.PI/360);
+}
+resize();
+window.addEventListener('resize', resize);
+
+function toCam(p){
+  const dx=p[0]-eye[0], dy=p[1]-eye[1], dz=p[2]-eye[2];
+  return [dx*rgt[0]+dy*rgt[1]+dz*rgt[2],
+          dx*upv[0]+dy*upv[1]+dz*upv[2],
+          dx*fwd[0]+dy*fwd[1]+dz*fwd[2]];  // z>0 = 앞
+}
+function proj(c){
+  const k = FOC / c[2];
+  return [W*0.5 + c[0]*k, H*0.5 - c[1]*k];
+}
+
+/* ---------- 월드 변환 계산 ---------- */
+function updWorld(){
+  const rad = Math.PI/180;
+  legs.L.hip.rx = -S.hip*rad;   legs.R.hip.rx = -S.hip*rad;
+  legs.L.knee.rx = S.knee*rad;  legs.R.knee.rx = S.knee*rad;
+  legs.L.ankle.rx= -S.ankle*rad;legs.R.ankle.rx=-S.ankle*rad;
+  arms.L.sho.rx = -S.sho*rad;   arms.R.sho.rx = -S.sho*rad;
+  arms.L.elb.rx = S.elb*rad;    arms.R.elb.rx = S.elb*rad;
+  neck.ry = S.neck*rad;
+
+  for(let i=0;i<nodes.length;i++){
+    const n = nodes[i];
+    let local = {r:[1,0,0,0,1,0,0,0,1], t:[n.pos[0],n.pos[1],n.pos[2]]};
+    if(n.rx) local.r = mul3(local.r, rotX(n.rx).r);
+    if(n.ry) local.r = mul3(local.r, rotY(n.ry).r);
+    n.world = n.parent ? compose(n.parent.world, local) : local;
+  }
+}
+
+/* ---------- 렌더 ---------- */
+const LIGHT = (function(){ const v=[0.45,0.78,0.44]; const l=Math.hypot(v[0],v[1],v[2]); return [v[0]/l,v[1]/l,v[2]/l]; })();
+const LIGHT2 = (function(){ const v=[-0.5,0.3,-0.7]; const l=Math.hypot(v[0],v[1],v[2]); return [v[0]/l,v[1]/l,v[2]/l]; })();
+
+function drawGrid(){
+  ctx.strokeStyle = 'rgba(43,98,136,0.42)';
+  ctx.lineWidth = 1;
+  const L = 60, st = 5;
+  ctx.beginPath();
+  for(let i=-L;i<=L;i+=st){
+    seg([i,0,-L],[i,0,L]); seg([-L,0,i],[L,0,i]);
+  }
+  ctx.stroke();
+  function seg(a,b){
+    const ca=toCam(a), cb=toCam(b);
+    if(ca[2]<1 && cb[2]<1) return;
+    let A=ca, Bc=cb;
+    if(ca[2]<1){ const t=(1-ca[2])/(cb[2]-ca[2]); A=[ca[0]+(cb[0]-ca[0])*t, ca[1]+(cb[1]-ca[1])*t, 1]; }
+    if(cb[2]<1){ const t=(1-cb[2])/(ca[2]-cb[2]); Bc=[cb[0]+(ca[0]-cb[0])*t, cb[1]+(ca[1]-cb[1])*t, 1]; }
+    const p=proj(A), q=proj(Bc);
+    ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]);
+  }
+}
+
+const labelQueue = [];
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#07182b'; ctx.fillRect(0,0,W,H);
+  drawGrid();
+
+  updWorld();
+  const e = S.exp/100;
+  const polys = [];
+  labelQueue.length = 0;
+
+  for(let bi=0; bi<boxes.length; bi++){
+    const b = boxes[bi];
+    if(b.step > S.step) continue;
+    if(b.kind==='servo' && !S.servo) continue;
+    if(b.kind==='elec'  && !S.elec)  continue;
+
+    const M = b.node.world;
+    const cx = b.p[0] + b.exp[0]*e, cy = b.p[1] + b.exp[1]*e, cz = b.p[2] + b.exp[2]*e;
+    const hw=b.w/2, hh=b.h/2, hd=b.d/2;
+
+    const wp = new Array(8);
+    for(let k=0;k<8;k++){
+      const c = CORN[k];
+      wp[k] = xf(M, [cx + c[0]*hw, cy + c[1]*hh, cz + c[2]*hd]);
+    }
+    const cp = new Array(8);
+    for(let k=0;k<8;k++) cp[k] = toCam(wp[k]);
+
+    if(b.label && S.label){
+      const wc = xf(M,[cx,cy,cz]);
+      const cc = toCam(wc);
+      if(cc[2] > 1){ const sp = proj(cc); labelQueue.push({x:sp[0], y:sp[1], t:b.label, cls:b.lcls, z:cc[2]}); }
+    }
+
+    for(let fi=0; fi<6; fi++){
+      const F = FACES[fi];
+      let behind=false, zsum=0;
+      for(let k=0;k<4;k++){ const z=cp[F.i[k]][2]; if(z<=1.2){behind=true;break;} zsum+=z; }
+      if(behind) continue;
+
+      const wn = apply3(M.r, F.n);
+      // 후면 제거 (반투명 제외)
+      const ctr = wp[F.i[0]];
+      const vx = eye[0]-ctr[0], vy = eye[1]-ctr[1], vz = eye[2]-ctr[2];
+      const dotv = wn[0]*vx + wn[1]*vy + wn[2]*vz;
+      if(b.mat.a >= 1 && dotv <= 0) continue;
+
+      let nn = wn;
+      if(dotv < 0) nn = [-wn[0],-wn[1],-wn[2]];
+      const d1 = Math.max(0, nn[0]*LIGHT[0] + nn[1]*LIGHT[1] + nn[2]*LIGHT[2]);
+      const d2 = Math.max(0, nn[0]*LIGHT2[0] + nn[1]*LIGHT2[1] + nn[2]*LIGHT2[2]);
+      const sh = 0.34 + 0.60*d1 + 0.16*d2;
+
+      const col = b.mat.c;
+      const pts = [];
+      for(let k=0;k<4;k++) pts.push(proj(cp[F.i[k]]));
+      polys.push({
+        z: zsum/4, pts: pts, a: b.mat.a,
+        r: Math.min(255, col[0]*sh)|0,
+        g: Math.min(255, col[1]*sh)|0,
+        bl:Math.min(255, col[2]*sh)|0
+      });
+    }
+  }
+
+  polys.sort(function(x,y){ return y.z - x.z; });
+
+  const edge = S.edge;
+  for(let i=0;i<polys.length;i++){
+    const P = polys[i];
+    ctx.beginPath();
+    ctx.moveTo(P.pts[0][0], P.pts[0][1]);
+    for(let k=1;k<4;k++) ctx.lineTo(P.pts[k][0], P.pts[k][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba('+P.r+','+P.g+','+P.bl+','+P.a+')';
+    ctx.fill();
+    if(edge){
+      ctx.strokeStyle = 'rgba(7,24,43,0.42)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+  }
+
+  /* 무게중심 */
+  if(S.com && S.step>=8){
+    const c1 = toCam([0,18.0,-0.3]), c2 = toCam([0,0,-0.3]);
+    if(c1[2]>1 && c2[2]>1){
+      const p1=proj(c1), p2=proj(c2);
+      ctx.setLineDash([6,5]);
+      ctx.strokeStyle='#5fc98a'; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle='#5fc98a';
+      ctx.beginPath(); ctx.arc(p1[0],p1[1],7,0,6.283); ctx.fill();
+      ctx.fillStyle='#07182b'; ctx.font='9px ui-monospace,Menlo,monospace';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('C', p1[0], p1[1]+0.5);
+      ctx.fillStyle='#5fc98a'; ctx.font='10px ui-monospace,Menlo,monospace';
+      ctx.textAlign='left';
+      ctx.fillText('COM · 높이 180mm', p1[0]+12, p1[1]);
+    }
+  }
+
+  /* 라벨 */
+  if(S.label){
+    labelQueue.sort(function(a,b){ return b.z - a.z; });
+    ctx.font = '10px ui-monospace,Menlo,monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(let i=0;i<labelQueue.length;i++){
+      const L = labelQueue[i];
+      const w = ctx.measureText(L.t).width + 10;
+      const amber = (L.cls==='sv');
+      ctx.fillStyle = 'rgba(9,30,52,0.88)';
+      ctx.strokeStyle = amber ? '#f0a83a' : '#2b6288';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(L.x-w/2, L.y-8, w, 16);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = amber ? '#f0a83a' : '#e6f2fa';
+      ctx.fillText(L.t, L.x, L.y+0.5);
+    }
+  }
+}
+
+/* ---------- 입력 ---------- */
+let drag=false, lx=0, ly=0, pinch=0;
+cv.addEventListener('pointerdown', function(ev){ drag=true; lx=ev.clientX; ly=ev.clientY;
+  try{ cv.setPointerCapture(ev.pointerId); }catch(e){} });
+cv.addEventListener('pointerup',   function(){ drag=false; });
+cv.addEventListener('pointercancel',function(){ drag=false; });
+cv.addEventListener('pointermove', function(ev){
+  if(!drag) return;
+  cam.th -= (ev.clientX-lx)*0.008;
+  cam.ph -= (ev.clientY-ly)*0.006;
+  cam.ph = Math.max(0.16, Math.min(2.62, cam.ph));
+  lx=ev.clientX; ly=ev.clientY; updCam();
+});
+cv.addEventListener('wheel', function(ev){
+  ev.preventDefault();
+  cam.r = Math.max(26, Math.min(200, cam.r + ev.deltaY*0.09)); updCam();
+}, {passive:false});
+cv.addEventListener('touchstart', function(ev){
+  if(ev.touches.length===2){
+    pinch = Math.hypot(ev.touches[0].clientX-ev.touches[1].clientX,
+                       ev.touches[0].clientY-ev.touches[1].clientY);
+    drag=false;
+  }
+}, {passive:false});
+cv.addEventListener('touchmove', function(ev){
+  if(ev.touches.length===2){
+    ev.preventDefault();
+    const d = Math.hypot(ev.touches[0].clientX-ev.touches[1].clientX,
+                         ev.touches[0].clientY-ev.touches[1].clientY);
+    if(pinch>0){ cam.r = Math.max(26, Math.min(200, cam.r*(pinch/d))); updCam(); }
+    pinch = d;
+  }
+}, {passive:false});
+cv.addEventListener('touchend', function(){ pinch=0; });
+
+/* ---------- UI ---------- */
+function $(id){ return document.getElementById(id); }
+
+document.querySelectorAll('.tabs button').forEach(function(b){
+  b.onclick = function(){
+    document.querySelectorAll('.tabs button').forEach(function(x){x.classList.remove('on');});
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); $('tab-'+b.dataset.tab).classList.add('on');
+  };
+});
+$('grip').onclick = function(){ $('panel').classList.toggle('min'); };
+
+function setStep(v){
+  S.step = v;
+  const s = STEPS[v-1];
+  $('stepNum').textContent = s[0];
+  $('stepTitle').textContent = s[1];
+  $('stepDesc').innerHTML = s[2];
+  $('stepVal').textContent = v + ' / 8';
+}
+$('stepSlider').oninput = function(){ setStep(+this.value); };
+$('expSlider').oninput  = function(){ S.exp=+this.value; $('expVal').textContent=S.exp+'%'; };
+
+const JM = [['hip','v-hip','s-hip'],['knee','v-knee','s-knee'],['ankle','v-ankle','s-ankle'],
+            ['sho','v-sho','s-sho'],['elb','v-elb','s-elb'],['neck','v-neck','s-neck']];
+JM.forEach(function(j){
+  $(j[2]).oninput = function(){
+    S[j[0]] = +this.value; $(j[1]).textContent = this.value + '°';
+    stopWalk();
+  };
+});
+function setJoints(o, silent){
+  for(const k in o){
+    S[k] = Math.round(o[k]);
+    for(let i=0;i<JM.length;i++) if(JM[i][0]===k){
+      $(JM[i][2]).value = S[k]; $(JM[i][1]).textContent = S[k]+'°';
+    }
+  }
+}
+const POSES = {
+  stand:{hip:0,knee:0,ankle:0,sho:0,elb:0,neck:0},
+  ready:{hip:8,knee:16,ankle:8,sho:12,elb:30,neck:0},
+  squat:{hip:35,knee:65,ankle:22,sho:60,elb:20,neck:0},
+  step :{hip:-18,knee:45,ankle:-12,sho:25,elb:15,neck:30}
+};
+document.querySelectorAll('[data-pose]').forEach(function(b){
+  b.onclick = function(){
+    document.querySelectorAll('[data-pose]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); stopWalk(); setJoints(POSES[b.dataset.pose]);
+  };
+});
+function stopWalk(){
+  S.walking=false;
+  $('walkBtn').classList.remove('act');
+  $('walkBtn').textContent='보행 재생 ▶';
+}
+$('walkBtn').onclick = function(){
+  S.walking = !S.walking;
+  this.classList.toggle('act', S.walking);
+  this.textContent = S.walking ? '보행 정지 ■' : '보행 재생 ▶';
+  document.querySelectorAll('[data-pose]').forEach(function(x){x.classList.remove('on');});
+};
+
+const VIEWS = {front:{th:0,ph:1.46}, side:{th:1.5708,ph:1.46}, iso:{th:0.62,ph:1.22}, top:{th:0,ph:0.22}};
+document.querySelectorAll('[data-view]').forEach(function(b){
+  b.onclick = function(){
+    document.querySelectorAll('[data-view]').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on');
+    const v = VIEWS[b.dataset.view]; cam.th=v.th; cam.ph=v.ph;
+    S.spin=false; document.querySelector('[data-tg="spin"]').classList.remove('on');
+    updCam();
+  };
+});
+const TGMAP = {servo:'servo', label:'label', elec:'elec', com:'com', edge:'edge', spin:'spin'};
+document.querySelectorAll('[data-tg]').forEach(function(b){
+  b.onclick = function(){
+    const k = TGMAP[b.dataset.tg];
+    S[k] = !S[k];
+    b.classList.toggle('on', S[k]);
+  };
+});
+
+/* ---------- 루프 ---------- */
+setStep(1);
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05); last = now;
+  if(S.spin){ cam.th += dt*0.32; updCam(); }
+  if(S.walking){
+    S.wt += dt*1.6;
+    const a = Math.sin(S.wt), b = Math.max(0, Math.sin(S.wt*2));
+    setJoints({hip:a*16, knee:b*38, ankle:-a*9, sho:-a*22, elb:18+b*10});
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
