@@ -12,8 +12,19 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;}
-#cv{position:fixed;inset:0;display:block;touch-action:none;}
+#cv{position:fixed;top:0;left:0;width:100%;height:100%;display:block;touch-action:none;}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;}
+
+/* ===== 넓은 화면: 좌측 조작판 + 우측 3D 뷰 ===== */
+@media (min-width:820px){
+  :root{ --pw:360px; }
+  #panel{top:0;bottom:0;left:0;right:auto;width:360px;max-height:none;
+    border-top:0;border-right:1px solid var(--line);overflow-y:auto;}
+  #grip{display:none;}
+  #panel .pbody{display:block !important;padding:16px 16px 40px;}
+  #cv{left:360px;width:calc(100% - 360px);}
+  #top{left:360px;}
+}
 
 #top{position:fixed;top:0;left:0;right:0;padding:12px 14px 16px;
   background:linear-gradient(to bottom,rgba(7,24,43,.95),rgba(7,24,43,0));pointer-events:none;z-index:5;}
@@ -141,6 +152,7 @@ h4.gh:first-child{margin-top:0;}
         <button class="chip" data-view="side">측면</button>
         <button class="chip on" data-view="iso">사시도</button>
         <button class="chip" data-view="top">평면</button>
+        <button class="chip" id="fitBtn">화면 맞춤</button>
       </div>
       <div class="chips">
         <button class="chip on" data-tg="servo">서보</button>
@@ -322,7 +334,10 @@ const STEPS = [
 ];
 
 /* ---------- 카메라 ---------- */
-const cam = {th:0.62, ph:1.22, r:95, tx:0, ty:22, tz:0};
+const cam = {th:0.62, ph:1.22, r:95, tx:0, ty:22, tz:0, gr:95, gy:22};
+/* 단계별 자동 프레이밍 : [카메라 거리, 주시 높이] */
+const FRAME = [[34,4.5],[46,10],[60,17],[72,21],[92,26],[100,26],[108,25],[108,24]];
+function frameStep(v){ cam.gr = FRAME[v-1][0]; cam.gy = FRAME[v-1][1]; }
 let eye = [0,0,0], fwd=[0,0,1], rgt=[1,0,0], upv=[0,1,0];
 function updCam(){
   eye = [cam.tx + cam.r*Math.sin(cam.ph)*Math.sin(cam.th),
@@ -343,11 +358,12 @@ const ctx = cv.getContext('2d');
 let W=0,H=0,DPR=1,FOC=1;
 function resize(){
   DPR = Math.min(window.devicePixelRatio||1, 2);
-  W = window.innerWidth; H = window.innerHeight;
+  const rect = cv.getBoundingClientRect();
+  W = Math.max(1, Math.round(rect.width));
+  H = Math.max(1, Math.round(rect.height));
   cv.width = W*DPR; cv.height = H*DPR;
-  cv.style.width = W+'px'; cv.style.height = H+'px';
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  FOC = (H*0.5) / Math.tan(38*Math.PI/360);
+  FOC = (Math.min(W, H*1.15)*0.5) / Math.tan(38*Math.PI/360);
 }
 resize();
 window.addEventListener('resize', resize);
@@ -387,9 +403,9 @@ const LIGHT = (function(){ const v=[0.45,0.78,0.44]; const l=Math.hypot(v[0],v[1
 const LIGHT2 = (function(){ const v=[-0.5,0.3,-0.7]; const l=Math.hypot(v[0],v[1],v[2]); return [v[0]/l,v[1]/l,v[2]/l]; })();
 
 function drawGrid(){
-  ctx.strokeStyle = 'rgba(43,98,136,0.42)';
+  ctx.strokeStyle = 'rgba(43,98,136,0.30)';
   ctx.lineWidth = 1;
-  const L = 60, st = 5;
+  const L = 35, st = 5;
   ctx.beginPath();
   for(let i=-L;i<=L;i+=st){
     seg([i,0,-L],[i,0,L]); seg([-L,0,i],[L,0,i]);
@@ -547,7 +563,7 @@ cv.addEventListener('pointermove', function(ev){
 });
 cv.addEventListener('wheel', function(ev){
   ev.preventDefault();
-  cam.r = Math.max(26, Math.min(200, cam.r + ev.deltaY*0.09)); updCam();
+  cam.r = Math.max(20, Math.min(220, cam.r + ev.deltaY*0.09)); cam.gr = cam.r; updCam();
 }, {passive:false});
 cv.addEventListener('touchstart', function(ev){
   if(ev.touches.length===2){
@@ -561,7 +577,7 @@ cv.addEventListener('touchmove', function(ev){
     ev.preventDefault();
     const d = Math.hypot(ev.touches[0].clientX-ev.touches[1].clientX,
                          ev.touches[0].clientY-ev.touches[1].clientY);
-    if(pinch>0){ cam.r = Math.max(26, Math.min(200, cam.r*(pinch/d))); updCam(); }
+    if(pinch>0){ cam.r = Math.max(20, Math.min(220, cam.r*(pinch/d))); cam.gr = cam.r; updCam(); }
     pinch = d;
   }
 }, {passive:false});
@@ -586,6 +602,7 @@ function setStep(v){
   $('stepTitle').textContent = s[1];
   $('stepDesc').innerHTML = s[2];
   $('stepVal').textContent = v + ' / 8';
+  frameStep(v);
 }
 $('stepSlider').oninput = function(){ setStep(+this.value); };
 $('expSlider').oninput  = function(){ S.exp=+this.value; $('expVal').textContent=S.exp+'%'; };
@@ -651,9 +668,18 @@ document.querySelectorAll('[data-tg]').forEach(function(b){
 
 /* ---------- 루프 ---------- */
 setStep(1);
+cam.r = cam.gr; cam.ty = cam.gy; updCam();
+$('fitBtn').onclick = function(){ frameStep(S.step); };
 let last = performance.now();
 function loop(now){
   const dt = Math.min((now-last)/1000, 0.05); last = now;
+  /* 단계 전환 시 카메라 부드럽게 이동 */
+  if(Math.abs(cam.r-cam.gr)>0.05 || Math.abs(cam.ty-cam.gy)>0.05){
+    const k = Math.min(1, dt*5.5);
+    cam.r  += (cam.gr - cam.r)*k;
+    cam.ty += (cam.gy - cam.ty)*k;
+    updCam();
+  }
   if(S.spin){ cam.th += dt*0.32; updCam(); }
   if(S.walking){
     S.wt += dt*1.6;
